@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Urvi - Login</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Link to CSS -->
+    <link rel="stylesheet" href="logins.css">
+</head>
+<body>
+    <div class="page-container">
+        <!-- Left Banner: Dynamic Greenery Presentation (Desktop Only) -->
+        <div class="brand-panel">
+            <div class="brand-content">
+                <span class="badge">Urvi Initiative</span>
+                <h1>Nurturing the Earth, <br>One Step at a Time</h1>
+                <p>Join our green initiative to plant, track, and sustain global reforestation. Every digital footprint counts towards a greener tomorrow.</p>
+                <div class="leaf-decorative">🍃</div>
+            </div>
+        </div>
+
+        <!-- Right Side: Login Section (Desktop and Mobile) -->
+        <div class="form-panel">
+            <div class="login-card">
+                <!-- Center Designed Logo Placeholder -->
+                <div class="logo-wrapper">
+                    <div class="logo-placeholder">
+                        <img id="logo-img" src="" alt="Urvi Logo" onerror="this.style.display='none'">
+                        <span class="logo-fallback">Urvi</span>
+                    </div>
+                </div>
+
+                <h2 class="form-title">Welcome Back</h2>
+                <p class="form-subtitle">Log in to check your greenery impact</p>
+
+                <!-- Feedback Message Container -->
+                <div id="login-feedback" class="feedback-msg hidden"></div>
+
+                <!-- Login Form -->
+                <form id="login-form">
+                    <div class="input-group">
+                        <input type="text" id="login-identifier" required placeholder=" ">
+                        <label for="login-identifier">User ID / Mobile / Email</label>
+                    </div>
+
+                    <div class="input-group">
+                        <input type="password" id="login-password" required placeholder=" ">
+                        <label for="login-password">Password</label>
+                    </div>
+
+                    <div class="forgot-link-container">
+                        <a href="#" id="forgot-password-trigger" class="forgot-link">Forgot Password?</a>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="btn-login-submit">Login</button>
+                </form>
+
+                <div class="form-footer">
+                    <p>New to Urvi? <a href="signup.html" class="accent-link">Create an Account</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Forgot Password Modal -->
+    <div class="modal-overlay" id="forgot-modal">
+        <div class="modal-card">
+            <button class="close-btn" id="close-modal">&times;</button>
+            
+            <!-- Step 1: Input Details -->
+            <div id="modal-step-1">
+                <h3 class="modal-title">Reset Password</h3>
+                <p class="modal-text">Enter your registered details to submit a recovery request.</p>
+                
+                <div id="modal-feedback" class="feedback-msg hidden"></div>
+                
+                <div class="input-group">
+                    <input type="text" id="forgot-identifier" required placeholder=" ">
+                    <label for="forgot-identifier">User ID / Mobile / Email</label>
+                </div>
+                <button type="button" class="btn btn-primary" id="btn-forgot-next">Submit Report</button>
+            </div>
+
+            <!-- Step 2: Confirmation Message -->
+            <div id="modal-step-2" class="hidden">
+                <div class="success-icon">✓</div>
+                <h3 class="modal-title">Request Received</h3>
+                <p class="modal-text font-medium">Report submitted. Our team will contact you shortly...</p>
+                <button type="button" class="btn btn-secondary" id="btn-forgot-close">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Real-time Firebase Handling Script -->
+    <script type="module">
+        // Import the pre-configured database instance and utility functions directly from your .config.js
+        import { db, ref, set, get, child } from "../config.js";
+
+        // UI references
+        const loginForm = document.getElementById('login-form');
+        const loginFeedback = document.getElementById('login-feedback');
+        const loginSubmitBtn = document.getElementById('btn-login-submit');
+
+        // Helper function to search for matching user record in database
+        async function findUserRecord(identifier) {
+            const dbRef = ref(db);
+            const snapshot = await get(child(dbRef, 'users'));
+            if (snapshot.exists()) {
+                const users = snapshot.val();
+                
+                // Check if any user node matches the entered User ID (key), email, or mobile
+                for (const key in users) {
+                    const user = users[key];
+                    if (
+                        key.toLowerCase() === identifier.toLowerCase() ||
+                        (user.email && user.email.toLowerCase() === identifier.toLowerCase()) ||
+                        (user.mail && user.mail.toLowerCase() === identifier.toLowerCase()) ||
+                        (user.mobile && String(user.mobile) === identifier)
+                    ) {
+                        return { key, ...user };
+                    }
+                }
+            }
+            return null; // Return null if user isn't found
+        }
+
+        // Handle Logins with Real Firebase validation
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            loginFeedback.classList.add('hidden');
+            loginSubmitBtn.innerText = "Checking...";
+            loginSubmitBtn.disabled = true;
+
+            const identifier = document.getElementById('login-identifier').value.trim();
+            const password = document.getElementById('login-password').value;
+
+            try {
+                const userRecord = await findUserRecord(identifier);
+                
+                if (!userRecord) {
+                    showFeedback(loginFeedback, "Account not found. Please sign up first.", "error");
+                    loginSubmitBtn.innerText = "Login";
+                    loginSubmitBtn.disabled = false;
+                    return;
+                }
+
+                // Check Password
+                if (userRecord.password === password) {
+                    // Store user session in localStorage for persistence
+                    const activeUserId = userRecord.key || userRecord.user_id;
+                    localStorage.setItem('urvi_logged_user', activeUserId);
+                    window.location.href = '../index/index.html';
+                } else {
+                    showFeedback(loginFeedback, "Incorrect password. Please try again.", "error");
+                }
+            } catch (error) {
+                console.error(error);
+                showFeedback(loginFeedback, "Connection error. Please try again later.", "error");
+            }
+
+            loginSubmitBtn.innerText = "Login";
+            loginSubmitBtn.disabled = false;
+        });
+
+        // Modal Variables
+        const forgotTrigger = document.getElementById('forgot-password-trigger');
+        const modal = document.getElementById('forgot-modal');
+        const closeModal = document.getElementById('close-modal');
+        const btnForgotNext = document.getElementById('btn-forgot-next');
+        const btnForgotClose = document.getElementById('btn-forgot-close');
+        
+        const step1 = document.getElementById('modal-step-1');
+        const step2 = document.getElementById('modal-step-2');
+        const forgotIdentifier = document.getElementById('forgot-identifier');
+        const modalFeedback = document.getElementById('modal-feedback');
+
+        // Modal triggers
+        forgotTrigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            modal.classList.add('active');
+            step1.classList.remove('hidden');
+            step2.classList.add('hidden');
+            modalFeedback.classList.add('hidden');
+            forgotIdentifier.value = '';
+        });
+
+        function hideModal() { modal.classList.remove('active'); }
+        closeModal.addEventListener('click', hideModal);
+        btnForgotClose.addEventListener('click', hideModal);
+
+        // Submit Reset Report to Database
+        btnForgotNext.addEventListener('click', async () => {
+            const inputVal = forgotIdentifier.value.trim();
+            modalFeedback.classList.add('hidden');
+
+            if (!inputVal) {
+                showFeedback(modalFeedback, "Please enter your User ID, Mobile or Email", "error");
+                return;
+            }
+
+            btnForgotNext.innerText = "Checking...";
+            btnForgotNext.disabled = true;
+
+            try {
+                const userRecord = await findUserRecord(inputVal);
+
+                if (!userRecord) {
+                    showFeedback(modalFeedback, "Account not found. Please sign up first.", "error");
+                    btnForgotNext.innerText = "Submit Report";
+                    btnForgotNext.disabled = false;
+                    return;
+                }
+
+                // Log the recovery/reset request to a real "reports" node in Firebase
+                // Instead of push(), we use a unique timestamp ID to write the node safely
+                const reportId = `${userRecord.key}_${Date.now()}`;
+                
+                await set(ref(db, `reports/${reportId}`), {
+                    userKey: userRecord.key,
+                    enteredIdentifier: inputVal,
+                    timestamp: Date.now(),
+                    status: "pending"
+                });
+
+                // Advance to success display
+                step1.classList.add('hidden');
+                step2.classList.remove('hidden');
+
+            } catch (error) {
+                console.error(error);
+                showFeedback(modalFeedback, "Failed to submit request. Try again.", "error");
+            }
+
+            btnForgotNext.innerText = "Submit Report";
+            btnForgotNext.disabled = false;
+        });
+
+        // Click off modal to close
+        window.addEventListener('click', (e) => {
+            if (e.target === modal) hideModal();
+        });
+
+        // Function to present errors cleanly
+        function showFeedback(element, msg, type) {
+            element.innerText = msg;
+            element.className = `feedback-msg ${type}`;
+            element.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
